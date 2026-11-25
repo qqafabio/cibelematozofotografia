@@ -16,6 +16,7 @@ A cada versão implantada:
 
 | Versão | Data | Resumo | Seção |
 |---|---|---|---|
+| v3.36.0 | 2026-11-25 | Orçamento: botão "Baixar PDF assinado" no card do Contrato quando o contrato já está Assinado | [2.63](#263-contrato-digital--baixar-pdf-assinado-pelo-crm-v3360) |
 | v3.35.0 | 2026-11-19 | Financeiro: filtro por status da conta (Pendente/Parcial/Vencida/Quitado) e botão "Exportar Excel" — relatório .xlsx formatado (abas Contas e Parcelas) com o que está filtrado na tela | [2.62](#262-financeiro--filtro-por-status-e-relatório-em-excel-v3350) |
 | v3.20.14 | 2026-11-12 | Vitrine de Fotos (Drive): corrige "Load failed" no celular ao abrir a galeria — retry no cliente + cache do Apps Script deixa de refazer tudo quando uma foto nova é adicionada ⚠️ reimplantar Apps Script | [2.48](#248-vitrine-de-fotos--load-failed-no-modo-google-drive-v32014) |
 | v3.20.13 | 2026-11-12 | Vitrine de Fotos: indicador de % de armazenamento usado (upload direto) na tela de listagem | [2.47](#247-vitrine-de-fotos--indicador-de-armazenamento-usado-v32013) |
@@ -1647,3 +1648,10 @@ Uma cliente relatou que, ao abrir o link da vitrine no celular, depois de um tem
 - `listarFotosVitrine.gs` ⚠️ **exige reimplantar o Apps Script manualmente** (Implantar → Gerenciar implantações → editar a implantação existente → Nova versão — mesma URL, nada muda pro cliente): o cache de "quais arquivos já foram confirmados compartilhados" deixou de ser invalidado pela contagem total — agora é por pasta e cresce aos poucos, então adicionar uma foto nova só exige checar **essa** foto, nunca refaz a checagem das que já estavam certas. Um segundo cache, curto (10 min), guarda o resultado pronto pra não relistar a pasta inteira em recarregamentos próximos (ex.: o novo botão "Tentar novamente").
 
 Testado via Node com mocks de `CacheService`/`DriveApp`/`ContentService`: confirmado que adicionar 1 foto a uma pasta de 3 só dispara 1 chamada de verificação de permissão (a nova), não 4; testado também o retry do cliente (sucesso na 3ª tentativa, falha total lança o erro original). Não exige migration. Arquivos: `vitrine.html`, `infra/apps_script/listarFotosVitrine.gs`.
+
+### 2.63 Contrato Digital — baixar PDF assinado pelo CRM (v3.36.0)
+
+- No card "Contrato" do Orçamento (lead Fechado), quando o status é **Assinado** aparece o botão **Baixar PDF assinado**. Antes o PDF só era acessível pelo painel admin do PocketBase (`contrato_assinaturas.pdf_arquivo`).
+- Nova ação `urlPdfContrato` (`pbContratos.js`): resolve o registro de `contratos`, pega a assinatura mais recente com PDF e devolve a URL do arquivo; sem PDF guardado, mostra aviso.
+
+Sem migration — ajuste de front-end. Arquivos: `pbContratos.js`, `modules/leadForm.js`, `crm.html`.

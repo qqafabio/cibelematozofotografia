@@ -435,7 +435,10 @@ function lfDesenharContrato_(){
     <div class="lf-hist-acoes">
       <button class="btn-ghost" type="button" id="btnCopiarContrato"><i class="bi bi-link-45deg"></i> Copiar link</button>
       <button class="btn-ghost" type="button" id="btnWaContrato"><i class="bi bi-whatsapp"></i> WhatsApp</button>
+      ${c['Status'] === 'Assinado' ? '<button class="btn-ghost" type="button" id="btnPdfContrato"><i class="bi bi-file-earmark-pdf"></i> Baixar PDF assinado</button>' : ''}
     </div>`;
+  const btnPdf = document.getElementById('btnPdfContrato');
+  if (btnPdf) btnPdf.addEventListener('click', () => lfBaixarPdfContrato_(c['ID Contrato']));
   document.getElementById('btnCopiarContrato').addEventListener('click', () => {
     navigator.clipboard.writeText(link);
     showToast('Link do contrato copiado.');
@@ -447,6 +450,15 @@ function lfDesenharContrato_(){
     const msg = `Olá, ${String(lead['Cliente'] || '').split(' ')[0]}! Segue o link do seu contrato: ${link}`;
     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
   });
+}
+// v3.36: abre o PDF do contrato assinado (guardado no PocketBase ao assinar).
+async function lfBaixarPdfContrato_(idContrato){
+  try {
+    const r = await apiCall('urlPdfContrato', { idContrato });
+    window.open(r.url, '_blank', 'noopener');
+  } catch (err){
+    showToast('❌ ' + err.message);
+  }
 }
 async function lfGerarContrato_(){
   const btn = document.getElementById('btnGerarContrato');

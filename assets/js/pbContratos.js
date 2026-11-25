@@ -172,6 +172,22 @@ async function pbAtualizarContratoPendenteDoLead_(idLead){
   }
 }
 
+// v3.36: URL do PDF do contrato assinado (arquivo guardado em
+// contrato_assinaturas.pdf_arquivo, no armazenamento de arquivos do PB/R2).
+// 'id_contrato' da relation é o id NATIVO do registro em 'contratos', não o
+// 'ID Contrato' numérico — por isso resolve o registro pelo id_contrato antes.
+async function pbUrlPdfContrato_(dados){
+  await pbAuthGarantir();
+  if (!dados.idContrato) throw new Error('idContrato é obrigatório.');
+  const contrato = await PB.collection('contratos').getFirstListItem('id_contrato=' + Number(dados.idContrato));
+  const assinatura = await PB.collection('contrato_assinaturas')
+    .getFirstListItem('id_contrato="' + contrato.id + '" && pdf_arquivo!=""', { sort: '-created' })
+    .catch(() => null);
+  if (!assinatura) throw new Error('Este contrato não tem PDF assinado guardado.');
+  return { url: PB.files.getUrl(assinatura, assinatura.pdf_arquivo, { download: true }), nome: assinatura.pdf_arquivo };
+}
+
 Object.assign(window.PB_ACTIONS, {
   gerarContrato: (d) => perfTime('PB gerarContrato', pbGerarContrato_(d)),
+  urlPdfContrato: (d) => perfTime('PB urlPdfContrato', pbUrlPdfContrato_(d)),
 });
