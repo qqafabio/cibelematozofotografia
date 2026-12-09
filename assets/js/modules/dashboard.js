@@ -256,7 +256,10 @@ function renderDashboard(main){
   const receitaPeriodo = somarNoPeriodo(financeiro, 'Data pagamento', p => p['Valor pago'], inicio);
 
   let previsto = 0, pago = 0, descontoTot = 0;
+  // Contas canceladas não têm nada a receber (agruparContas: modules/financeiro.js).
+  const parcelasCanceladas = new Set(agruparContas().filter(c => c.status === FINANCEIRO_STATUS_CANCELADO).flatMap(c => c.parcelas));
   (financeiro || []).forEach(p => {
+    if (parcelasCanceladas.has(p)) return;
     pago += Number(p['Valor pago'] || 0);
     if (String(p['Tipo cobrança']) === 'Desconto') descontoTot += Number(p['Valor previsto'] || 0);
     else previsto += Number(p['Valor previsto'] || 0);

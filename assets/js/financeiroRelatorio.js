@@ -12,16 +12,18 @@ const REL_FIN_COR = {
   'Atrasada': { fundo: 'FFFFC7CE', texto: 'FF9C0006' },
   'A receber': { fundo: 'FFFFEB9C', texto: 'FF9C5700' },
   'Parcial': { fundo: 'FFDDEBF7', texto: 'FF1F4E78' },
+  'Cancelado': { fundo: 'FFE7E6E6', texto: 'FF595959' },
 };
 const REL_FIN_BRL = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
 const REL_FIN_DATA = 'dd/mm/yyyy';
 const REL_FIN_LINHA_CAB = 4; // linhas 1-2: título/subtítulo; 3: vazia; 4: cabeçalho da tabela
 
-// Situação de uma parcela/entrada: Recebido | Atrasada | Parcial | A receber.
+// Situação de uma parcela/entrada: Recebido | Cancelado | Atrasada | Parcial | A receber.
 function situacaoParcelaRel_(p){
   const previsto = Number(p['Valor previsto'] || 0);
   const pago = Number(p['Valor pago'] || 0);
   if (p['Status'] === 'Recebido' || (previsto > 0 && pago >= previsto)) return 'Recebido';
+  if (p['Status'] === 'Cancelado') return 'Cancelado';
   if (p['Status'] === 'Vencida') return 'Atrasada';
   if (pago > 0) return 'Parcial';
   return 'A receber';
@@ -93,7 +95,7 @@ function montarAbaContasRel_(wb, contas, subtitulo){
   ]);
   const eventoPorId = {};
   (eventos || []).forEach(e => { eventoPorId[e['ID Evento']] = e; });
-  const situacaoConta = { Quitado: 'Recebido', Vencida: 'Atrasada', Parcial: 'Parcial', Pendente: 'A receber' };
+  const situacaoConta = { Quitado: 'Recebido', Vencida: 'Atrasada', Parcial: 'Parcial', Pendente: 'A receber', Cancelado: 'Cancelado' };
   const totais = { I: 0, J: 0, K: 0, L: 0 };
 
   contas.forEach(c => {
@@ -135,7 +137,7 @@ function montarAbaParcelasRel_(wb, contas, subtitulo){
       const situacao = situacaoParcelaRel_(p);
       const previsto = Number(p['Valor previsto'] || 0);
       const pago = Number(p['Valor pago'] || 0);
-      const saldo = situacao === 'Recebido' ? 0 : Math.max(0, previsto - pago);
+      const saldo = (situacao === 'Recebido' || situacao === 'Cancelado') ? 0 : Math.max(0, previsto - pago);
       const entrada = String(p['Tipo cobrança']) === 'Entrada';
       const row = ws.addRow([
         c.cliente || '',

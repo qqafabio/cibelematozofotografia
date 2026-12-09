@@ -31,7 +31,8 @@ async function excluirContaComConfirmacao(conta){
 let financeiroBusca = '';
 let financeiroStatus = '';
 const FINANCEIRO_STATUS_CONTA = ['Pendente', 'Parcial', 'Vencida', 'Quitado'];
-const FINANCEIRO_STATUS_ABERTAS = 'abertas'; // todas as contas, menos as quitadas
+const FINANCEIRO_STATUS_CANCELADO = 'Cancelado'; // mesmo valor da lista "Status cobrança"
+const FINANCEIRO_STATUS_ABERTAS = 'abertas'; // todas as contas, menos as quitadas e as canceladas
 let financeiroPagina = 1;
 const FINANCEIRO_POR_PAGINA = 10;
 function agruparContas(){
@@ -57,9 +58,12 @@ function agruparContas(){
     const totalPago = g.parcelas.reduce((s,p) => s + Number(p['Valor pago']||0), 0);
     const desconto = g.parcelas.filter(p => String(p['Tipo cobrança']) === 'Desconto')
       .reduce((s,p) => s + Number(p['Valor previsto']||0), 0);
-    const saldo = totalPrevisto - totalPago - desconto;
+    // Conta cancelada (cliente desistiu): até 2 parcelas (entrada + 1), todas canceladas — nada a receber.
+    const cancelada = parcelasReais.length >= 1 && parcelasReais.length <= 2 &&
+      parcelasReais.every(p => p['Status'] === FINANCEIRO_STATUS_CANCELADO);
+    const saldo = cancelada ? 0 : totalPrevisto - totalPago - desconto;
     const temVencida = parcelasReais.some(p => p['Status'] === 'Vencida');
-    const status = saldo <= 0 ? 'Quitado' : (temVencida ? 'Vencida' : (totalPago > 0 ? 'Parcial' : 'Pendente'));
+    const status = cancelada ? FINANCEIRO_STATUS_CANCELADO : (saldo <= 0 ? 'Quitado' : (temVencida ? 'Vencida' : (totalPago > 0 ? 'Parcial' : 'Pendente')));
     return Object.assign(g, { totalPrevisto, totalPago, desconto, saldo, status, parcelasReais });
   });
 }
@@ -68,10 +72,10 @@ function contasFiltradasFinanceiro(){
   const f = financeiroBusca.trim().toLowerCase();
   return agruparContas().filter(c =>
     (!f || String(c.cliente||'').toLowerCase().includes(f)) &&
-    (!financeiroStatus || (financeiroStatus === FINANCEIRO_STATUS_ABERTAS ? c.status !== 'Quitado' : c.status === financeiroStatus)));
+    (!financeiroStatus || (financeiroStatus === FINANCEIRO_STATUS_ABERTAS ? (c.status !== 'Quitado' && c.status !== FINANCEIRO_STATUS_CANCELADO) : c.status === financeiroStatus)));
 }
 function descricaoFiltrosFinanceiro(){
-  const partes = [financeiroStatus === FINANCEIRO_STATUS_ABERTAS ? 'Status: em aberto (exceto quitadas)' : (financeiroStatus ? 'Status: ' + financeiroStatus : 'Todos os status')];
+  const partes = [financeiroStatus === FINANCEIRO_STATUS_ABERTAS ? 'Status: em aberto (exceto quitadas e canceladas)' : (financeiroStatus === FINANCEIRO_STATUS_CANCELADO ? 'Status: canceladas' : (financeiroStatus ? 'Status: ' + financeiroStatus : 'Todos os status'))];
   if (financeiroBusca.trim()) partes.push('Busca: "' + financeiroBusca.trim() + '"');
   return partes.join(' · ');
 }
@@ -103,8 +107,9 @@ function renderFinanceiro(main){
       <div class="search-box"><input type="text" id="buscaFinanceiro" placeholder="Buscar por cliente…" value="${esc(financeiroBusca)}"></div>
       <select class="list-filter" id="filtroStatusFinanceiro" aria-label="Filtrar por status da conta">
         <option value="">Todos os status</option>
-        <option value="${FINANCEIRO_STATUS_ABERTAS}"${financeiroStatus===FINANCEIRO_STATUS_ABERTAS?' selected':''}>Em aberto (exceto quitadas)</option>
+        <option value="${FINANCEIRO_STATUS_ABERTAS}"${financeiroStatus===FINANCEIRO_STATUS_ABERTAS?' selected':''}>Em aberto (exceto quitadas e canceladas)</option>
         ${FINANCEIRO_STATUS_CONTA.map(s => `<option value="${s}"${financeiroStatus===s?' selected':''}>${s}</option>`).join('')}
+        <option value="${FINANCEIRO_STATUS_CANCELADO}"${financeiroStatus===FINANCEIRO_STATUS_CANCELADO?' selected':''}>Canceladas</option>
       </select>
       <button class="btn-ghost" id="exportarFinanceiroBtn" title="Exporta as contas filtradas na tela"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</button>
     </div>
@@ -143,7 +148,7 @@ function desenharTabelaFinanceiro(){
           <td data-label="Total previsto">${formatBRL(c.totalPrevisto)}</td><td data-label="Recebido">${formatBRL(c.totalPago)}</td>
           <td data-label="Desconto">${c.desconto > 0 ? formatBRL(c.desconto) : '—'}</td>
           <td data-label="Saldo">${formatBRL(Math.max(0, c.saldo))}</td>
-          <td data-label="Status"><span class="status-pill ${c.status==='Quitado'?'confirmado':(c.status==='Vencida'?'vencida':'')}">${c.status}</span></td>
+          <td data-label="Status"><span class="status-pill ${c.status==='Quitado'?'confirmado':(c.status==='Vencida'?'vencida':(c.status===FINANCEIRO_STATUS_CANCELADO?'info':''))}">${c.status}</span></td>
           <td data-label="Ações"><div class="row-actions">
             <button class="btn-icon" data-view="${esc(c.key)}" title="Abrir conta"><i class="bi bi-eye"></i></button>
             <div class="dropdown d-inline-block">
